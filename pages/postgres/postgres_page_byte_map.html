@@ -4,11 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PostgreSQL page byte map</title>
-<p>See inside a PostgreSQL page: every byte of a table, free space map or visibility map page, drawn and explained, with dead tuples and vacuum status.</p>
 <meta name="description" content="See inside a PostgreSQL page: every byte of a table, free space map or visibility map page, drawn and explained, with dead tuples and vacuum status.">
-<meta name="claude:search" content="A viewer that draws every byte of one 8 KB PostgreSQL page (table, free space map or visibility map) as a colored grid, with dead rows and vacuum status. Paste the hex output of get_raw_page or od, then hover any byte to see which header, line pointer, row header field or row data it belongs to, and click a row to see its bytes decoded. Like a hex editor with a memory map, for database internals.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&amp;family=Inter:wght@400;500&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1716);--ink:light-dark(#14201d,#e7efe9);--mute:light-dark(#55645f,#9fb0aa);--line:light-dark(#dfe6e2,#26332f);--band:#00463c;--bandink:#e6f5c8;--accent:#ff6f59;--card:light-dark(#ffffff,#16211f);--free:light-dark(#eef3ef,#1b2725)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -44,7 +42,8 @@ button:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outl
 <section class="top">
  <div class="wrap">
   <h1>PostgreSQL page byte map</h1>
-  <p style="margin:10px 0 0;color:#fff;font-size:17px">See inside a PostgreSQL page: every byte of a table, free space map or visibility map page, drawn and explained, with dead tuples and vacuum status.</p>
+  <p style="margin:10px 0 0;color:#9fe3cf;font-size:15px;max-width:80ch">See inside a PostgreSQL page: every byte of a table, free space map or visibility map page, drawn and explained, with dead tuples and vacuum status.</p>
+  <p id="summary">Every one of the 8,192 bytes in the page, in order, 128 per row. Hover a byte to see what it is.</p>
   <div class="mapcard">
    <div class="mapbar">
     <div class="toggle" role="group" aria-label="Map view">
@@ -351,8 +350,8 @@ function summaryPanel(){const pct=x=>(x/8192*100).toFixed(1)+"%";let title;
 
 function render(){const H=P.H;
  if(P.kind==="heap"){const S=P.S;$("summary").textContent="Table page: "+S.total+" row"+(S.total===1?"":"s")+" ("+S.live+" live, "+S.dead+" dead"+(S.pend?", "+S.pend+" not yet confirmed":"")+"), "+P.lps.length+" line pointers, "+(H.upper-H.lower).toLocaleString()+" of 8,192 bytes free. Each square is one byte, 128 per row."}
- else if(P.kind==="fsm")$("summary").textContent="Free space map page: a tree of 8,164 one-byte nodes. "+P.fsm.leaves.length+" leaf slot"+(P.fsm.leaves.length===1?"":"s")+" record free space; the root says about "+(P.fsm.root*32).toLocaleString()+" bytes is the most on any page below.";
- else{const pg=P.vm.pages;$("summary").textContent="Visibility map page: 2 bits per table page. Of the first "+pg.length+" table pages, "+pg.filter(p=>p.v).length+" are all-visible and "+pg.filter(p=>p.f).length+" all-frozen."}
+ else if(P.kind==="fsm")$("summary").textContent="Free space map page: a tree of 8,164 one-byte nodes. "+P.fsm.leaves.length+" leaf slot"+(P.fsm.leaves.length===1?" records":"s record")+" free space; the root says about "+(P.fsm.root*32).toLocaleString()+" bytes is the most on any page below.";
+ else{const pg=P.vm.pages;$("summary").textContent="Visibility map page: 2 bits per table page. Of the first "+pg.length+" table pages, "+pg.filter(p=>p.v).length+(pg.filter(p=>p.v).length===1?" is":" are")+" all-visible and "+pg.filter(p=>p.f).length+" all-frozen."}
  $("vUsed").style.display=P.kind==="heap"?"":"none";$("cVac").textContent=P.kind==="heap"?"Color by vacuum status":"Color by value";
  $("regions").innerHTML=P.R.map((r,i)=>{const vs=P.kind==="heap"&&r.st&&V[r.st]&&r.st!=="meta"&&r.st!=="free"?"<span class=sw style='background:"+V[r.st][0]+"'></span>"+esc(r.k==="th"?r.why:V[r.st][1].toLowerCase()):"";return "<tr tabindex=0 data-i="+i+(i===sel?" class=sel":"")+"><td class=mono>"+r.s+"</td><td class=mono>"+r.n+"</td><td><span class=sw style='background:"+(C[r.k][0]||"var(--free)")+"'></span>"+esc(r.label)+"</td><td>"+vs+"</td><td>"+esc(r.dec)+"</td></tr>"}).join("");
  const r=P.R[sel]||P.R[0];$("dtitle").textContent="Inside: "+r.label.toLowerCase();$("dsub").textContent="Bytes "+r.s+" to "+(r.s+r.n-1)+" ("+r.n+" bytes)."+(r.why?" Status: "+r.why+".":"")+" Numbers are stored little-endian, so their bytes appear in reverse order.";
@@ -378,9 +377,51 @@ $("hex").oninput=()=>{$("err").textContent=""};
 document.querySelectorAll("[data-copy]").forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText($(b.dataset.copy).innerText);b.textContent="Copied"}catch(e){b.textContent="Select and copy"}setTimeout(()=>b.textContent="Copy",1800)});
 $("map").addEventListener("mousemove",hover);$("map").addEventListener("click",e=>{hover(e);pick(e)});
 const ro=new ResizeObserver(()=>P&&draw());ro.observe($("map"));
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>P&&draw());
 const saved=$("hex").value.trim();if(!(saved&&load(saved,"your page","")))load(SAMPLES[1][3],"sample: after update and delete","dead");
 }
 </script>
-<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+
+<style>
+#comments .hint{color:var(--mute);margin:0 0 12px}
+#comments .setup{border:1px dashed var(--line);border-radius:12px;padding:16px;color:var(--mute);font-size:14px}
+</style>
+<section class="sec" id="comments">
+ <div class="wrap">
+  <h2>Comments</h2>
+  <p class="hint">Questions, corrections or ideas about this page? Sign in with GitHub to leave a comment.</p>
+  <div id="giscus-box"></div>
+ </div>
+</section>
+<script>
+(function(){
+  /* Comments are stored as GitHub Discussions in your repo, via giscus (https://giscus.app).
+     Paste the two IDs that giscus.app gives you, then commit and push. */
+  var REPO        = "rajesh-pgdba/PostgreSQL-Internals";
+  var REPO_ID     = "PASTE_REPO_ID_HERE";
+  var CATEGORY    = "Announcements";
+  var CATEGORY_ID = "PASTE_CATEGORY_ID_HERE";
+
+  var box = document.getElementById("giscus-box");
+  if (REPO_ID.indexOf("PASTE") === 0 || CATEGORY_ID.indexOf("PASTE") === 0) {
+    box.innerHTML = '<div class="setup">Comments are not set up yet.</div>';
+    return;
+  }
+  var s = document.createElement("script");
+  s.src = "https://giscus.app/client.js";
+  s.async = true;
+  s.crossOrigin = "anonymous";
+  var a = {
+    "data-repo": REPO, "data-repo-id": REPO_ID,
+    "data-category": CATEGORY, "data-category-id": CATEGORY_ID,
+    "data-mapping": "pathname", "data-strict": "0",
+    "data-reactions-enabled": "1", "data-emit-metadata": "0",
+    "data-input-position": "top", "data-theme": "preferred_color_scheme",
+    "data-lang": "en", "data-loading": "lazy"
+  };
+  for (var k in a) s.setAttribute(k, a[k]);
+  box.appendChild(s);
+})();
+</script>
 </body>
 </html>
