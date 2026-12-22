@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My notes</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --side: #fbfaf7; --text: #1f1e1b; --muted: #6d6b64; --line: #e4e1d8;
+    --hover: #efede6; --accent: #2b55c7; --accent-bg: #e6ecfb; --radius: 8px;
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151514; --side: #1b1b1a; --text: #ebe9e3; --muted: #9b998f; --line: #2d2c29;
+      --hover: #252421; --accent: #93b0ff; --accent-bg: #1f2a46;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: var(--font); color: var(--text); background: var(--bg);
+    display: grid; grid-template-columns: 290px 1fr; overflow: hidden;
+  }
+  aside {
+    background: var(--side); border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  .brand { padding: 18px 18px 10px; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+  .search { padding: 0 14px 12px; }
+  .search input {
+    width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--bg); color: var(--text); font: inherit; font-size: 14px;
+  }
+  .search input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  nav { flex: 1; overflow-y: auto; padding: 4px 10px 16px; }
+  .group-name {
+    margin: 14px 8px 4px; font-size: 11.5px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--muted);
+  }
+  nav a {
+    display: block; padding: 7px 10px; margin: 1px 0; border-radius: var(--radius);
+    color: var(--text); text-decoration: none; font-size: 14px; line-height: 1.35;
+  }
+  nav a:hover { background: var(--hover); }
+  nav a.active { background: var(--accent-bg); color: var(--accent); font-weight: 600; }
+  .empty { padding: 12px 10px; color: var(--muted); font-size: 13px; }
+  .foot { padding: 10px 18px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  header {
+    display: flex; align-items: center; gap: 12px; padding: 10px 18px;
+    border-bottom: 1px solid var(--line); background: var(--side);
+  }
+  header h1 { flex: 1; margin: 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header a, header button {
+    font: inherit; font-size: 13px; color: var(--muted); text-decoration: none;
+    background: none; border: 1px solid var(--line); border-radius: var(--radius); padding: 5px 10px; cursor: pointer;
+  }
+  header a:hover, header button:hover { color: var(--text); background: var(--hover); }
+  #menu { display: none; }
+  iframe { flex: 1; width: 100%; border: 0; background: #fff; }
+  .notice { margin: 40px auto; max-width: 560px; padding: 0 24px; color: var(--muted); line-height: 1.6; }
+  .notice code { background: var(--hover); padding: 1px 5px; border-radius: 4px; }
+  @media (max-width: 800px) {
+    body { grid-template-columns: 1fr; }
+    aside {
+      position: fixed; inset: 0 auto 0 0; width: 84%; max-width: 320px; z-index: 10;
+      transform: translateX(-100%); transition: transform .2s ease; box-shadow: 0 0 0 100vmax rgba(0,0,0,0);
+    }
+    body.menu-open aside { transform: none; box-shadow: 0 0 0 100vmax rgba(0,0,0,.35); }
+    #menu { display: inline-block; }
+  }
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand" id="brand">My notes</div>
+  <div class="search"><input id="q" type="search" placeholder="Search pages  ( / )" autocomplete="off"></div>
+  <nav id="nav"><div class="empty">Loading…</div></nav>
+  <div class="foot" id="foot"></div>
+</aside>
+<main>
+  <header>
+    <button id="menu" aria-label="Show pages">☰ Pages</button>
+    <h1 id="title"></h1>
+    <a id="newtab" href="#" target="_blank" rel="noopener">Open in new tab ↗</a>
+  </header>
+  <iframe id="frame" title="Page content"></iframe>
+</main>
+
+<script>
+// Settings live in config.json (title, accentColor, homePage). No need to edit this file.
+let SITE_TITLE = "My notes";
+let HOME = "";
+
+const $ = (id) => document.getElementById(id);
+let pages = [];
+
+async function loadConfig() {
+  try {
+    const res = await fetch("config.json", { cache: "no-cache" });
+    if (!res.ok) return;
+    const c = await res.json();
+    if (c.title) SITE_TITLE = c.title;
+    if (c.homePage) HOME = c.homePage;
+    if (c.accentColor) document.documentElement.style.setProperty("--accent", c.accentColor);
+  } catch (e) { /* defaults are fine */ }
+  document.title = SITE_TITLE;
+  $("brand").textContent = SITE_TITLE;
+}
+
+const slug = (p) => p.path.replace(/^pages\//, "").replace(/\.html$/, "");
+
+function render(filter = "") {
+  const q = filter.trim().toLowerCase();
+  const nav = $("nav");
+  nav.textContent = "";
+  const shown = pages.filter(p => !q || (p.title + " " + p.group + " " + p.path).toLowerCase().includes(q));
+  if (!shown.length) {
+    nav.innerHTML = '<div class="empty">No pages match.</div>';
+    return;
+  }
+  let lastGroup = null;
+  for (const p of shown) {
+    if (p.group !== lastGroup && p.group) {
+      const g = document.createElement("div");
+      g.className = "group-name";
+      g.textContent = p.group;
+      nav.appendChild(g);
+    }
+    lastGroup = p.group;
+    const a = document.createElement("a");
+    a.href = "#/" + slug(p);
+    a.textContent = p.title;
+    a.dataset.slug = slug(p);
+    nav.appendChild(a);
+  }
+  markActive();
+}
+
+function current() {
+  const s = decodeURIComponent(location.hash.replace(/^#\/?/, ""));
+  return pages.find(p => slug(p) === s) || pages.find(p => slug(p) === HOME) || pages[0];
+}
+
+function markActive() {
+  const cur = current();
+  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("active", cur && a.dataset.slug === slug(cur)));
+}
+
+function open() {
+  const p = current();
+  if (!p) return;
+  if ($("frame").getAttribute("src") !== p.path) $("frame").setAttribute("src", p.path);
+  $("title").textContent = p.title;
+  $("newtab").href = p.path;
+  document.title = p.title + " · " + SITE_TITLE;
+  markActive();
+  document.body.classList.remove("menu-open");
+}
+
+async function load() {
+  try {
+    const res = await fetch("pages.json", { cache: "no-cache" });
+    if (!res.ok) throw new Error(res.status);
+    const data = await res.json();
+    pages = data.pages || [];
+    const when = data.generated ? new Date(data.generated).toLocaleString() : "";
+    $("foot").textContent = pages.length + " page" + (pages.length === 1 ? "" : "s") + (when ? " · updated " + when : "");
+  } catch (e) {
+    $("nav").innerHTML = '<div class="empty">Could not load pages.json.</div>';
+    document.querySelector("main").innerHTML =
+      '<div class="notice"><p><b>The page list was not found.</b></p>' +
+      '<p>On GitHub, check the <b>Actions</b> tab: the “Deploy site” run creates it.</p>' +
+      '<p>On your own computer, run <code>python3 scripts/build_index.py</code>, then ' +
+      '<code>python3 -m http.server 8000</code> and open <code>http://localhost:8000</code>. ' +
+      'Opening index.html directly by double-clicking does not work.</p></div>';
+    return;
+  }
+  if (!pages.length) {
+    $("nav").innerHTML = '<div class="empty">No pages yet. Add .html files to the pages folder.</div>';
+    return;
+  }
+  render();
+  open();
+}
+
+window.addEventListener("hashchange", open);
+$("q").addEventListener("input", (e) => render(e.target.value));
+$("menu").addEventListener("click", () => document.body.classList.toggle("menu-open"));
+document.addEventListener("keydown", (e) => {
+  if (e.key === "/" && document.activeElement !== $("q")) { e.preventDefault(); $("q").focus(); }
+  if (e.key === "Escape") { $("q").value = ""; render(); document.body.classList.remove("menu-open"); }
+});
+loadConfig().then(load);
+</script>
+</body>
+</html>

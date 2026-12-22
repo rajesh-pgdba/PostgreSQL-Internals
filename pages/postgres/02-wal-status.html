@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Replication slot wal_status</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; max-width: 860px; margin: 32px auto; padding: 0 24px; line-height: 1.55; color: #1f1e1b; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e4e1d8; vertical-align: top; }
+  th { background: #f4f2ec; }
+  code { background: #f0eee8; padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<h1>Replication slot <code>wal_status</code></h1>
+<table>
+  <tr><th>Status</th><th>Meaning</th><th>Action</th></tr>
+  <tr><td><code>reserved</code></td><td>Needed WAL fits within <code>max_wal_size</code></td><td>None</td></tr>
+  <tr><td><code>extended</code></td><td>More than <code>max_wal_size</code>, still kept</td><td>Find why the subscriber is behind</td></tr>
+  <tr><td><code>unreserved</code></td><td>Beyond <code>max_slot_wal_keep_size</code>; next checkpoint removes it</td><td>Act now: raise the limit or let it go</td></tr>
+  <tr><td><code>lost</code></td><td>Needed WAL already removed</td><td>Rebuild the subscription</td></tr>
+</table>
+</body>
+</html>

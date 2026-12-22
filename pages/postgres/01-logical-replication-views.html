@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Logical replication: which view shows what</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; max-width: 960px; margin: 32px auto; padding: 0 24px; line-height: 1.55; color: #1f1e1b; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e4e1d8; vertical-align: top; }
+  th { background: #f4f2ec; }
+  code { background: #f0eee8; padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<h1>Logical replication: which view shows what</h1>
+<table>
+  <tr><th>Question</th><th>View</th><th>Side</th></tr>
+  <tr><td>Which publications exist, what do they publish?</td><td><code>pg_publication</code></td><td>Publisher (publication db)</td></tr>
+  <tr><td>Which tables are really published?</td><td><code>pg_publication_tables</code></td><td>Publisher (publication db)</td></tr>
+  <tr><td>Slot exists, how much WAL it holds, <code>wal_status</code></td><td><code>pg_replication_slots</code></td><td>Publisher</td></tr>
+  <tr><td>Subscriber connected, lag</td><td><code>pg_stat_replication</code></td><td>Publisher</td></tr>
+  <tr><td>Decoding spilling to disk</td><td><code>pg_stat_replication_slots</code></td><td>Publisher</td></tr>
+  <tr><td>Subscription configuration</td><td><code>pg_subscription</code></td><td>Subscriber</td></tr>
+  <tr><td>Per-table initial sync state (i, d, f, s, r)</td><td><code>pg_subscription_rel</code></td><td>Subscriber (subscription db)</td></tr>
+  <tr><td>Workers running, last received LSN</td><td><code>pg_stat_subscription</code></td><td>Subscriber</td></tr>
+  <tr><td>Apply and sync error counts</td><td><code>pg_stat_subscription_stats</code></td><td>Subscriber</td></tr>
+  <tr><td>Last applied and committed LSN</td><td><code>pg_replication_origin_status</code></td><td>Subscriber</td></tr>
+</table>
+</body>
+</html>
