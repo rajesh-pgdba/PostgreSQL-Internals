@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PostgreSQL page byte map</title>
+<p>See inside a PostgreSQL page: every byte of a table, free space map or visibility map page, drawn and explained, with dead tuples and vacuum status.</p>
 <meta name="description" content="See inside a PostgreSQL page: every byte of a table, free space map or visibility map page, drawn and explained, with dead tuples and vacuum status.">
 <meta name="claude:search" content="A viewer that draws every byte of one 8 KB PostgreSQL page (table, free space map or visibility map) as a colored grid, with dead rows and vacuum status. Paste the hex output of get_raw_page or od, then hover any byte to see which header, line pointer, row header field or row data it belongs to, and click a row to see its bytes decoded. Like a hex editor with a memory map, for database internals.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -43,7 +44,7 @@ button:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outl
 <section class="top">
  <div class="wrap">
   <h1>PostgreSQL page byte map</h1>
-  <p id="summary">Every one of the 8,192 bytes in the page, in order, 128 per row. Hover a byte to see what it is.</p>
+  <p style="margin:10px 0 0;color:#fff;font-size:17px">See inside a PostgreSQL page: every byte of a table, free space map or visibility map page, drawn and explained, with dead tuples and vacuum status.</p>
   <div class="mapcard">
    <div class="mapbar">
     <div class="toggle" role="group" aria-label="Map view">
